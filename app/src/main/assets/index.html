@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Практика">
+  <meta name="description" content="PWA приложение для учёта пациентов, сеансов, оплат, отчислений, календаря с напоминаниями и запросов пациентов.">
+  <title>Практика — учёт пациентов и сеансов</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Cpath d='M32 16v32M16 32h32' stroke='white' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230f766e'/%3E%3Cpath d='M90 46v88M46 90h88' stroke='white' stroke-width='18' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link id="pwa-manifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%D0%9F%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%BA%D0%B0%20%E2%80%94%20%D1%83%D1%87%D1%91%D1%82%20%D0%BF%D0%B0%D1%86%D0%B8%D0%B5%D0%BD%D1%82%D0%BE%D0%B2%22%2C%22short_name%22%3A%22%D0%9F%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D0%BA%D0%B0%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f8fafc%22%2C%22theme_color%22%3A%22%230f766e%22%2C%22lang%22%3A%22ru%22%7D">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    html, body {
+      font-family: var(--font-sans);
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    .nav-active {
+      background-color: #f0fdfa;
+      color: #0f766e;
+    }
+    .tab-active-mobile {
+      color: #0f766e;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .btn-primary {
+      background: #0f766e;
+      color: #ffffff;
+      border-radius: 0.75rem;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn-primary:hover { background: #115e59; }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-secondary {
+      background: #f1f5f9;
+      color: #1e293b;
+      border-radius: 0.75rem;
+      transition: background-color 0.15s ease;
+    }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(2px);
+    }
+    .cal-day {
+      min-height: 58px;
+      transition: all 0.15s ease;
+    }
+    @media (min-width: 768px) {
+      .cal-day { min-height: 76px; }
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+  <!-- Desktop Sidebar -->
+  <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
+    <div class="px-5 py-5 flex items-center gap-3 border-b border-slate-100">
+      <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shadow-sm shrink-0">
+        <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="font-bold text-slate-900 leading-tight truncate">Практика</div>
+        <div class="text-xs text-slate-500 truncate">Кабинет специалиста</div>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1 overflow-y-auto scrollbar-thin" id="desktop-nav">
+      <!-- Populated by JS -->
+    </nav>
+
+    <div class="p-3 border-t border-slate-100 space-y-2">
+      <button id="btn-install-desktop" class="hidden w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-xl transition">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        <span>Установить как приложение</span>
+      </button>
+      <div class="flex items-center gap-2">
+        <button id="btn-open-settings-desktop" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+          <span>Настройки</span>
+        </button>
+        <button id="btn-backup-desktop" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span>Данные</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 lg:pl-64 flex flex-col min-h-screen">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
+      <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="lg:hidden w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="heart-pulse" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900 truncate">Обзор</h1>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-notif-bell" title="Напоминания" class="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            <span id="notif-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+          </button>
+          <button id="btn-open-settings-mobile" title="Настройки" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition">
+            <i data-lucide="settings" class="w-5 h-5"></i>
+          </button>
+          <button id="btn-quick-add" class="btn-primary px-3.5 py-2 text-sm font-medium flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span id="quick-add-label" class="hidden sm:inline">Добавить</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- View Container -->
+    <main class="flex-1 px-4 sm:px-6 py-5 pb-24 lg:pb-8 max-w-6xl w-full mx-auto">
+      <div id="view-root" class="fade-in"></div>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 safe-bottom px-1 pt-1">
+    <div class="grid grid-cols-5 gap-0.5 max-w-lg mx-auto" id="mobile-nav-items">
+      <!-- Populated by JS -->
+    </div>
+  </nav>
+
+  <!-- Modal Container -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modal-card" class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[90vh] flex flex-col overflow-hidden fade-in">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h2 id="modal-title" class="text-base font-bold text-slate-900"></h2>
+        <button id="modal-close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto scrollbar-thin space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-root" class="fixed top-16 right-4 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'practice_pwa_data_v1';
+
+      // ---------- Date helpers ----------
+      function toISODate(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function addDays(base, delta) {
+        const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + delta);
+        return toISODate(d);
+      }
+
+      function parseISODate(str) {
+        if (!str) return new Date();
+        const parts = str.split('-').map(Number);
+        return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+      }
+
+      function fmtDateRu(str, opts) {
+        if (!str) return '—';
+        const d = parseISODate(str);
+        return d.toLocaleDateString('ru-RU', opts || { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function fmtMoney(val) {
+        const num = Number(val) || 0;
+        return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.round(num)) + ' ₽';
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getInitials(name) {
+        return String(name || '?')
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map(w => w[0]?.toUpperCase() || '')
+          .join('');
+      }
+
+      const AVATAR_COLORS = [
+        'bg-teal-100 text-teal-800',
+        'bg-sky-100 text-sky-800',
+        'bg-indigo-100 text-indigo-800',
+        'bg-emerald-100 text-emerald-800',
+        'bg-amber-100 text-amber-800',
+        'bg-rose-100 text-rose-800'
+      ];
+
+      function colorForId(id) {
+        let sum = 0;
+        for (let i = 0; i < String(id).length; i++) sum += String(id).charCodeAt(i);
+        return AVATAR_COLORS[sum % AVATAR_COLORS.length];
+      }
+
+      // ---------- Seed Data ----------
+      function createDefaultState() {
+        const today = new Date();
+        const todayISO = toISODate(today);
+
+        const patients = [
+          {
+            id: 'p1', name: 'Анна Соколова', phone: '+7 916 555-12-34', contact: '@anna_sokolova',
+            rate: 4500, status: 'active', format: 'онлайн',
+            notes: 'Запрос на снижение тревожности, еженедельно по вторникам.'
+          },
+          {
+            id: 'p2', name: 'Михаил Петров', phone: '+7 903 555-48-10', contact: 'm.petrov@example.ru',
+            rate: 5000, status: 'active', format: 'очно',
+            notes: 'Выгорание и границы на работе. Кабинет 3.'
+          },
+          {
+            id: 'p3', name: 'Елена Волкова', phone: '+7 926 555-77-91', contact: '@elena_v',
+            rate: 4000, status: 'active', format: 'онлайн',
+            notes: 'Семейная терапия, раз в две недели.'
+          },
+          {
+            id: 'p4', name: 'Дмитрий Новиков', phone: '+7 915 555-33-02', contact: '+7 915 555-33-02',
+            rate: 5500, status: 'active', format: 'очно',
+            notes: 'Курс из 10 встреч, осталось 4.'
+          },
+          {
+            id: 'p5', name: 'Ольга Морозова', phone: '+7 985 555-64-28', contact: '@olga_mor',
+            rate: 4500, status: 'paused', format: 'онлайн',
+            notes: 'Пауза до следующего месяца из-за командировки.'
+          },
+          {
+            id: 'p6', name: 'Артём Лебедев', phone: '+7 977 555-09-55', contact: 'artem.l@example.ru',
+            rate: 4000, status: 'active', format: 'онлайн',
+            notes: 'Первичная консультация проведена, согласовали регулярный слот.'
+          }
+        ];
+
+        const sessions = [
+          { id: 's1', patientId: 'p1', date: addDays(today, -18), time: '11:00', duration: 60, format: 'онлайн', status: 'completed', amount: 4500, paid: true, paidDate: addDays(today, -18), paymentMethod: 'СБП', note: 'Разобрали триггеры, ДЗ: дневник мыслей.' },
+          { id: 's2', patientId: 'p2', date: addDays(today, -14), time: '14:00', duration: 60, format: 'очно', status: 'completed', amount: 5000, paid: true, paidDate: addDays(today, -14), paymentMethod: 'Карта', note: 'Работа с делегированием.' },
+          { id: 's3', patientId: 'p3', date: addDays(today, -11), time: '16:30', duration: 60, format: 'онлайн', status: 'completed', amount: 4000, paid: true, paidDate: addDays(today, -10), paymentMethod: 'Перевод', note: 'Договорились о правилах диалога.' },
+          { id: 's4', patientId: 'p4', date: addDays(today, -8), time: '10:00', duration: 90, format: 'очно', status: 'completed', amount: 5500, paid: false, paidDate: '', paymentMethod: 'СБП', note: 'Встреча №6. Оплата обещана до конца недели.' },
+          { id: 's5', patientId: 'p1', date: addDays(today, -5), time: '11:00', duration: 60, format: 'онлайн', status: 'completed', amount: 4500, paid: true, paidDate: addDays(today, -5), paymentMethod: 'СБП', note: 'Хорошая динамика по сну.' },
+          { id: 's6', patientId: 'p6', date: addDays(today, -3), time: '18:00', duration: 60, format: 'онлайн', status: 'completed', amount: 4000, paid: true, paidDate: addDays(today, -3), paymentMethod: 'СБП', note: 'Установочная сессия, цели на квартал.' },
+          { id: 's7', patientId: 'p2', date: addDays(today, -1), time: '14:00', duration: 60, format: 'очно', status: 'completed', amount: 5000, paid: false, paidDate: '', paymentMethod: 'Наличные', note: 'Выставить чек после оплаты.' },
+          { id: 's8', patientId: 'p1', date: todayISO, time: '12:00', duration: 60, format: 'онлайн', status: 'planned', amount: 4500, paid: false, paidDate: '', paymentMethod: 'СБП', note: 'Плановая еженедельная встреча.' },
+          { id: 's9', patientId: 'p3', date: addDays(today, 1), time: '16:30', duration: 60, format: 'онлайн', status: 'planned', amount: 4000, paid: false, paidDate: '', paymentMethod: 'СБП', note: 'Продолжение темы границ.' },
+          { id: 's10', patientId: 'p4', date: addDays(today, 2), time: '10:00', duration: 60, format: 'очно', status: 'planned', amount: 5500, paid: false, paidDate: '', paymentMethod: 'Карта', note: 'Встреча №7.' },
+          { id: 's11', patientId: 'p6', date: addDays(today, 4), time: '18:00', duration: 60, format: 'онлайн', status: 'planned', amount: 4000, paid: false, paidDate: '', paymentMethod: 'СБП', note: '' }
+        ];
+
+        const deductions = [
+          { id: 'd1', title: 'Аренда кабинета (неделя)', category: 'Аренда', date: addDays(today, -12), amount: 3500, note: 'Оплачено по договору.' },
+          { id: 'd2', title: 'Супервизия', category: 'Обучение', date: addDays(today, -6), amount: 3000, note: 'Индивидуальная супервизия.' }
+        ];
+
+        const reminders = [
+          { id: 'r1', title: 'Отправить ссылку на Zoom', date: todayISO, time: '11:30', patientId: 'p1', done: false, repeat: 'none' },
+          { id: 'r2', title: 'Напомнить про оплату сеанса', date: todayISO, time: '15:00', patientId: 'p4', done: false, repeat: 'none' },
+          { id: 'r3', title: 'Сформировать чеки и налог', date: addDays(today, 3), time: '19:00', patientId: '', done: false, repeat: 'monthly' },
+          { id: 'r4', title: 'Подтвердить очную встречу', date: addDays(today, 1), time: '18:00', patientId: 'p4', done: false, repeat: 'none' }
+        ];
+
+        const requests = [
+          { id: 'q1', patientId: 'p3', date: todayISO, type: 'Перенос', priority: 'high', status: 'new', message: 'Можно ли перенести завтрашний сеанс с 16:30 на 18:00?', reply: '' },
+          { id: 'q2', patientId: 'p4', date: addDays(today, -1), type: 'Документы', priority: 'normal', status: 'in_progress', message: 'Нужна справка / чек об оплате за прошлый месяц для компенсации.', reply: 'Подготовлю после закрытия долга.' },
+          { id: 'q3', patientId: 'p6', date: addDays(today, -2), type: 'Новая запись', priority: 'normal', status: 'new', message: 'Хочу добавить дополнительный сеанс на следующей неделе в пятницу утром.', reply: '' },
+          { id: 'q4', patientId: 'p5', date: addDays(today, -5), type: 'Вопрос', priority: 'low', status: 'resolved', message: 'Сохранится ли мой слот после возвращения из командировки?', reply: 'Да, слот зафиксирован до середины следующего месяца.' }
+        ];
+
+        return {
+          settings: {
+            practiceName: 'Практика',
+            taxRate: 4,          // % НПД (физлица) или любой пользовательский %
+            commissionRate: 0,   // % комиссия агрегатора / клиники
+            fixedPerSession: 0,  // фикс. отчисление за проведённый сеанс (₽)
+            currency: '₽',
+            defaultDuration: 60,
+            defaultRate: 4500,
+            notificationsEnabled: false
+          },
+          patients,
+          sessions,
+          deductions,
+          reminders,
+          requests
+        };
+      }
+
+      // ---------- State Management ----------
+      let state = loadState();
+      let activeTab = 'dashboard';
+      let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      let selectedCalDate = toISODate(new Date());
+      let patientSearch = '';
+      let patientFilter = 'all';
+      let sessionFilter = 'all';
+      let financePeriod = 'month';
+      let requestFilter = 'all';
+      let financeChart = null;
+      let deferredInstallPrompt = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.patients) && Array.isArray(parsed.sessions)) {
+              return {
+                ...createDefaultState(),
+                ...parsed,
+                settings: { ...createDefaultState().settings, ...(parsed.settings || {}) }
+              };
+            }
+          }
+        } catch (e) {
+          console.warn('localStorage read failed:', e);
+        }
+        return createDefaultState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          console.warn('localStorage write failed:', e);
+        }
+      }
+
+      function getPatient(id) {
+        return state.patients.find(p => p.id === id) || null;
+      }
+
+      function getPatientName(id) {
+        const p = getPatient(id);
+        return p ? p.name : 'Без пациента';
+      }
+
+      function calcSessionDeduction(amount) {
+        const amt = Number(amount) || 0;
+        const tax = (amt * (Number(state.settings.taxRate) || 0)) / 100;
+        const comm = (amt * (Number(state.settings.commissionRate) || 0)) / 100;
+        const fixed = Number(state.settings.fixedPerSession) || 0;
+        return { tax, comm, fixed, total: tax + comm + fixed };
+      }
+
+      // ---------- Navigation config ----------
+      const NAV_ITEMS = [
+        { id: 'dashboard', label: 'Обзор', icon: 'layout-dashboard', quickLabel: 'Новый сеанс' },
+        { id: 'patients', label: 'Пациенты', icon: 'users', quickLabel: 'Пациент' },
+        { id: 'sessions', label: 'Сеансы', icon: 'clipboard-list', quickLabel: 'Сеанс' },
+        { id: 'finances', label: 'Оплаты', icon: 'wallet', quickLabel: 'Отчисление' },
+        { id: 'calendar', label: 'Календарь', icon: 'calendar-days', quickLabel: 'Напоминание' },
+        { id: 'requests', label: 'Запросы', icon: 'inbox', quickLabel: 'Запрос' }
+      ];
+
+      function renderNav() {
+        const newReqCount = state.requests.filter(r => r.status === 'new').length;
+        const desktopNav = document.getElementById('desktop-nav');
+        desktopNav.innerHTML = NAV_ITEMS.map(item => {
+          const active = activeTab === item.id;
+          const badge = item.id === 'requests' && newReqCount > 0
+            ? `<span class="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">${newReqCount}</span>`
+            : '';
+          return `
+            <button data-nav="${item.id}" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${active ? 'nav-active' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}">
+              <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">${item.label}</span>
+              ${badge}
+            </button>
+          `;
+        }).join('');
+
+        // Mobile bottom nav: 5 core tabs (dashboard, patients, calendar, finances, requests; sessions accessible from dashboard/patient or top tab)
+        const mobileTabs = [
+          { id: 'dashboard', label: 'Обзор', icon: 'layout-dashboard' },
+          { id: 'patients', label: 'Пациенты', icon: 'users' },
+          { id: 'calendar', label: 'Календарь', icon: 'calendar-days' },
+          { id: 'finances', label: 'Оплаты', icon: 'wallet' },
+          { id: 'requests', label: 'Запросы', icon: 'inbox' }
+        ];
+        const mobileRoot = document.getElementById('mobile-nav-items');
+        mobileRoot.innerHTML = mobileTabs.map(item => {
+          const active = activeTab === item.id || (activeTab === 'sessions' && item.id === 'dashboard');
+          const badge = item.id === 'requests' && newReqCount > 0
+            ? `<span class="absolute top-0.5 right-3 w-4 h-4 text-[10px] font-bold rounded-full bg-rose-500 text-white flex items-center justify-center">${newReqCount}</span>`
+            : '';
+          return `
+            <button data-nav="${item.id}" class="relative flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition ${active ? 'tab-active-mobile' : 'text-slate-500'}">
+              <i data-lucide="${item.icon}" class="w-5 h-5 mb-0.5"></i>
+              <span>${item.label}</span>
+              ${badge}
+            </button>
+          `;
+        }).join('');
+
+        // Header updates
+        const currentNav = NAV_ITEMS.find(n => n.id === activeTab) || NAV_ITEMS[0];
+        document.getElementById('page-title').textContent = currentNav.label;
+        document.getElementById('quick-add-label').textContent = currentNav.quickLabel;
+        const todayStr = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        document.getElementById('page-subtitle').textContent = todayStr.charAt(0).toUpperCase() + todayStr.slice(1);
+
+        // Reminder bell dot
+        const todayISO = toISODate(new Date());
+        const dueReminders = state.reminders.filter(r => !r.done && r.date <= todayISO).length;
+        document.getElementById('notif-dot').classList.toggle('hidden', dueReminders === 0);
+
+        document.querySelectorAll('[data-nav]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeTab = btn.getAttribute('data-nav');
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+      }
+
+      // ---------- Toast ----------
+      function showToast(msg, type = 'success') {
+        const root = document.getElementById('toast-root');
+        const el = document.createElement('div');
+        const palette = {
+          success: 'bg-slate-900 text-white border-slate-800',
+          info: 'bg-teal-700 text-white border-teal-600',
+          warn: 'bg-amber-600 text-white border-amber-500',
+          error: 'bg-rose-600 text-white border-rose-500'
+        };
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 fade-in ${palette[type] || palette.success}`;
+        el.innerHTML = `<span class="flex-1">${escapeHtml(msg)}</span>`;
+        root.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 3000);
+      }
+
+      // ---------- Modal ----------
+      function openModal(title, htmlContent, onMount) {
+        document.getElementById('modal-title').textContent = title;
+        const body = document.getElementById('modal-body');
+        body.innerHTML = htmlContent;
+        document.getElementById('modal-root').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+        if (typeof onMount === 'function') onMount(body);
+      }
+
+      function closeModal() {
+        document.getElementById('modal-root').classList.add('hidden');
+        document.getElementById('modal-body').innerHTML = '';
+      }
+
+      // ---------- Views ----------
+      function renderDashboard() {
+        const todayISO = toISODate(new Date());
+        const nowMonthPrefix = todayISO.slice(0, 7);
+
+        const activePatients = state.patients.filter(p => p.status === 'active').length;
+        const todaySessions = state.sessions
+          .filter(s => s.date === todayISO && s.status !== 'cancelled')
+          .sort((a, b) => a.time.localeCompare(b.time));
+        const upcomingSessions = state.sessions
+          .filter(s => s.date >= todayISO && s.status === 'planned')
+          .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+          .slice(0, 5);
+
+        const monthCompleted = state.sessions.filter(s => s.date.startsWith(nowMonthPrefix) && s.status === 'completed');
+        const monthPaid = monthCompleted.filter(s => s.paid).reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+        const totalDebt = state.sessions.filter(s => s.status === 'completed' && !s.paid).reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+        const monthDeductionsAuto = monthCompleted.filter(s => s.paid).reduce((acc, s) => acc + calcSessionDeduction(s.amount).total, 0);
+        const monthManualDed = state.deductions.filter(d => d.date.startsWith(nowMonthPrefix)).reduce((acc, d) => acc + (Number(d.amount) || 0), 0);
+        const monthNet = monthPaid - monthDeductionsAuto - monthManualDed;
+
+        const openRequests = state.requests.filter(r => r.status === 'new');
+        const todayReminders = state.reminders.filter(r => !r.done && r.date <= todayISO).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+
+        return `
+          <div class="space-y-5">
+            <!-- Quick mobile tab switcher for Sessions -->
+            <div class="lg:hidden flex gap-2 overflow-x-auto pb-1">
+              <button data-goto="sessions" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-medium text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
+                <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-teal-700"></i>
+                Все сеансы (${state.sessions.length})
+              </button>
+              <button data-goto="finances" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-medium text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
+                <i data-lucide="percent" class="w-3.5 h-3.5 text-amber-600"></i>
+                Отчисления: ${fmtMoney(monthDeductionsAuto + monthManualDed)}
+              </button>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div class="card p-4">
+                <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
+                  <span>Доход за месяц</span>
+                  <i data-lucide="trending-up" class="w-4 h-4 text-teal-600"></i>
+                </div>
+                <div class="text-xl sm:text-2xl font-bold text-slate-900">${fmtMoney(monthPaid)}</div>
+                <div class="text-xs text-slate-500 mt-1">Чистыми: <span class="font-semibold text-teal-700">${fmtMoney(monthNet)}</span></div>
+              </div>
+              <div class="card p-4">
+                <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
+                  <span>К оплате (долг)</span>
+                  <i data-lucide="alert-circle" class="w-4 h-4 text-rose-500"></i>
+                </div>
+                <div class="text-xl sm:text-2xl font-bold ${totalDebt > 0 ? 'text-rose-600' : 'text-slate-900'}">${fmtMoney(totalDebt)}</div>
+                <div class="text-xs text-slate-500 mt-1">Неоплаченных: ${state.sessions.filter(s => s.status === 'completed' && !s.paid).length}</div>
+              </div>
+              <div class="card p-4">
+                <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
+                  <span>Активные пациенты</span>
+                  <i data-lucide="users" class="w-4 h-4 text-sky-600"></i>
+                </div>
+                <div class="text-xl sm:text-2xl font-bold text-slate-900">${activePatients}</div>
+                <div class="text-xs text-slate-500 mt-1">Сегодня сеансов: ${todaySessions.length}</div>
+              </div>
+              <div class="card p-4">
+                <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
+                  <span>Новые запросы</span>
+                  <i data-lucide="inbox" class="w-4 h-4 text-amber-500"></i>
+                </div>
+                <div class="text-xl sm:text-2xl font-bold text-slate-900">${openRequests.length}</div>
+                <div class="text-xs text-slate-500 mt-1">Напоминаний: ${todayReminders.length}</div>
+              </div>
+            </div>
+
+            <!-- Main Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <!-- Upcoming Sessions -->
+              <div class="card p-5 lg:col-span-2">
+                <div class="flex items-center justify-between mb-4">
+                  <h2 class="font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="calendar-clock" class="w-4 h-4 text-teal-700"></i>
+                    Ближайшие сеансы
+                  </h2>
+                  <button data-goto="sessions" class="text-xs font-medium text-teal-700 hover:underline">Все сеансы</button>
+                </div>
+                ${upcomingSessions.length === 0
+                  ? `<div class="text-sm text-slate-500 py-8 text-center">Нет запланированных сеансов.</div>`
+                  : `<div class="divide-y divide-slate-100">
+                      ${upcomingSessions.map(s => {
+                        const pName = getPatientName(s.patientId);
+                        const isToday = s.date === todayISO;
+                        return `
+                          <div class="py-3 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                              <div class="w-10 h-10 rounded-xl ${colorForId(s.patientId)} flex items-center justify-center font-semibold text-xs shrink-0">${escapeHtml(getInitials(pName))}</div>
+                              <div class="min-w-0">
+                                <div class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(pName)}</div>
+                                <div class="text-xs text-slate-500 flex items-center gap-2 flex-wrap">
+                                  <span class="${isToday ? 'text-teal-700 font-semibold' : ''}">${isToday ? 'Сегодня' : fmtDateRu(s.date, { day: 'numeric', month: 'short' })}, ${escapeHtml(s.time)}</span>
+                                  <span>•</span>
+                                  <span>${escapeHtml(s.format)}</span>
+                                  <span>•</span>
+                                  <span>${fmtMoney(s.amount)}</span>
+                                </div>
+                              </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                              <button data-complete-session="${s.id}" title="Завершить" class="p-2 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                              </button>
+                              <button data-edit-session="${s.id}" title="Редактировать" class="p-2 rounded-lg text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                              </button>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>`
+                }
+              </div>
+
+              <!-- Reminders & Requests -->
+              <div class="space-y-5">
+                <div class="card p-5">
+                  <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-slate-900 flex items-center gap-2 text-sm">
+                      <i data-lucide="bell-ring" class="w-4 h-4 text-amber-500"></i>
+                      Напоминания
+                    </h2>
+                    <button data-add-reminder="1" class="text-xs font-medium text-teal-700 hover:underline">+ Добавить</button>
+                  </div>
+                  ${todayReminders.length === 0
+                    ? `<div class="text-xs text-slate-500 py-4 text-center">На сегодня всё выполнено.</div>`
+                    : `<div class="space-y-2.5">
+                        ${todayReminders.slice(0, 4).map(r => `
+                          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-amber-50/70 border border-amber-100">
+                            <button data-toggle-reminder="${r.id}" class="mt-0.5 w-4 h-4 rounded border border-amber-400 bg-white flex items-center justify-center shrink-0 hover:bg-amber-100"></button>
+                            <div class="min-w-0 flex-1">
+                              <div class="text-xs font-semibold text-slate-900">${escapeHtml(r.title)}</div>
+                              <div class="text-[11px] text-slate-500">${r.date === todayISO ? 'Сегодня' : fmtDateRu(r.date, { day: 'numeric', month: 'short' })} в ${escapeHtml(r.time)}${r.patientId ? ' • ' + escapeHtml(getPatientName(r.patientId)) : ''}</div>
+                            </div>
+                          </div>
+                        `).join('')}
+                      </div>`
+                  }
+                </div>
+
+                <div class="card p-5">
+                  <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-slate-900 flex items-center gap-2 text-sm">
+                      <i data-lucide="message-square-dot" class="w-4 h-4 text-rose-500"></i>
+                      Запросы пациентов
+                    </h2>
+                    <button data-goto="requests" class="text-xs font-medium text-teal-700 hover:underline">Все (${state.requests.length})</button>
+                  </div>
+                  ${openRequests.length === 0
+                    ? `<div class="text-xs text-slate-500 py-4 text-center">Новых запросов нет.</div>`
+                    : `<div class="space-y-2.5">
+                        ${openRequests.slice(0, 3).map(q => `
+                          <button data-edit-request="${q.id}" class="w-full text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-100 transition">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                              <span class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(getPatientName(q.patientId))}</span>
+                              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0">${escapeHtml(q.type)}</span>
+                            </div>
+                            <div class="text-xs text-slate-600 line-clamp-2">${escapeHtml(q.message)}</div>
+                          </button>
+                        `).join('')}
+                      </div>`
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderPatients() {
+        const q = patientSearch.trim().toLowerCase();
+        const filtered = state.patients.filter(p => {
+          if (patientFilter !== 'all' && p.status !== patientFilter) return false;
+          if (q && !(p.name.toLowerCase().includes(q) || (p.phone || '').toLowerCase().includes(q) || (p.contact || '').toLowerCase().includes(q))) return false;
+          return true;
+        });
+
+        const statusLabels = { active: 'Активен', paused: 'Пауза', completed: 'Завершён' };
+        const statusStyles = {
+          active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          paused: 'bg-amber-50 text-amber-700 border-amber-200',
+          completed: 'bg-slate-100 text-slate-600 border-slate-200'
+        };
+
+        return `
+          <div class="space-y-4">
+            <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+              <div class="relative flex-1 max-w-md">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="patient-search-input" type="search" value="${escapeHtml(patientSearch)}" placeholder="Поиск по имени, телефону, контакту..." class="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </div>
+              <div class="flex gap-1.5 overflow-x-auto">
+                ${[['all', 'Все'], ['active', 'Активные'], ['paused', 'На паузе'], ['completed', 'Завершённые']].map(([val, lbl]) => `
+                  <button data-pfilter="${val}" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap border transition ${patientFilter === val ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${lbl}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            ${filtered.length === 0
+              ? `<div class="card p-10 text-center text-sm text-slate-500">Пациенты не найдены. Нажмите «Добавить», чтобы создать карточку.</div>`
+              : `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  ${filtered.map(p => {
+                    const pSessions = state.sessions.filter(s => s.patientId === p.id);
+                    const completed = pSessions.filter(s => s.status === 'completed');
+                    const paid = completed.filter(s => s.paid).reduce((a, s) => a + (Number(s.amount) || 0), 0);
+                    const debt = completed.filter(s => !s.paid).reduce((a, s) => a + (Number(s.amount) || 0), 0);
+                    return `
+                      <div class="card p-4 flex flex-col gap-3">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-11 h-11 rounded-xl ${colorForId(p.id)} flex items-center justify-center font-bold text-sm shrink-0">${escapeHtml(getInitials(p.name))}</div>
+                            <div class="min-w-0">
+                              <div class="font-bold text-slate-900 text-sm truncate">${escapeHtml(p.name)}</div>
+                              <div class="text-xs text-slate-500 truncate">${escapeHtml(p.phone || p.contact || 'Без контакта')}</div>
+                            </div>
+                          </div>
+                          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border ${statusStyles[p.status] || statusStyles.active} shrink-0">${statusLabels[p.status] || p.status}</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 py-2.5 px-3 rounded-xl bg-slate-50 text-center">
+                          <div>
+                            <div class="text-[11px] text-slate-500">Ставка</div>
+                            <div class="text-xs font-bold text-slate-900">${fmtMoney(p.rate)}</div>
+                          </div>
+                          <div>
+                            <div class="text-[11px] text-slate-500">Оплачено</div>
+                            <div class="text-xs font-bold text-teal-700">${fmtMoney(paid)}</div>
+                          </div>
+                          <div>
+                            <div class="text-[11px] text-slate-500">Долг</div>
+                            <div class="text-xs font-bold ${debt > 0 ? 'text-rose-600' : 'text-slate-900'}">${fmtMoney(debt)}</div>
+                          </div>
+                        </div>
+                        ${p.notes ? `<p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(p.notes)}</p>` : ''}
+                        <div class="mt-auto flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                          <button data-new-session-for="${p.id}" class="text-xs font-semibold text-teal-700 hover:bg-teal-50 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                            <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                            Записать
+                          </button>
+                          <div class="flex items-center gap-1">
+                            <button data-edit-patient="${p.id}" class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition" title="Редактировать">
+                              <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button data-delete-patient="${p.id}" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Удалить">
+                              <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>`
+            }
+          </div>
+        `;
+      }
+
+      function renderSessions() {
+        const filtered = state.sessions
+          .filter(s => {
+            if (sessionFilter === 'planned') return s.status === 'planned';
+            if (sessionFilter === 'completed') return s.status === 'completed';
+            if (sessionFilter === 'unpaid') return s.status === 'completed' && !s.paid;
+            return true;
+          })
+          .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+
+        const stLabels = { planned: 'Запланирован', completed: 'Проведён', cancelled: 'Отменён', rescheduled: 'Перенесён' };
+        const stClasses = {
+          planned: 'bg-sky-50 text-sky-700',
+          completed: 'bg-emerald-50 text-emerald-700',
+          cancelled: 'bg-slate-100 text-slate-500',
+          rescheduled: 'bg-amber-50 text-amber-700'
+        };
+
+        return `
+          <div class="space-y-4">
+            <div class="flex gap-1.5 overflow-x-auto pb-1">
+              ${[['all', 'Все'], ['planned', 'Запланированные'], ['completed', 'Проведённые'], ['unpaid', 'Не оплачены']].map(([val, lbl]) => `
+                <button data-sfilter="${val}" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap border transition ${sessionFilter === val ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${lbl}</button>
+              `).join('')}
+            </div>
+
+            <div class="card overflow-hidden">
+              ${filtered.length === 0
+                ? `<div class="p-10 text-center text-sm text-slate-500">Сеансы не найдены.</div>`
+                : `<div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                      <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                          <th class="py-3 px-4">Дата и время</th>
+                          <th class="py-3 px-4">Пациент</th>
+                          <th class="py-3 px-4 hidden sm:table-cell">Формат</th>
+                          <th class="py-3 px-4">Статус</th>
+                          <th class="py-3 px-4 text-right">Сумма</th>
+                          <th class="py-3 px-4 text-center">Оплата</th>
+                          <th class="py-3 px-4 text-right">Действия</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100 text-sm">
+                        ${filtered.map(s => `
+                          <tr class="hover:bg-slate-50/70 transition">
+                            <td class="py-3 px-4 whitespace-nowrap">
+                              <div class="font-medium text-slate-900">${fmtDateRu(s.date, { day: 'numeric', month: 'short' })}</div>
+                              <div class="text-xs text-slate-500">${escapeHtml(s.time)} • ${s.duration} мин</div>
+                            </td>
+                            <td class="py-3 px-4">
+                              <div class="font-medium text-slate-900">${escapeHtml(getPatientName(s.patientId))}</div>
+                              ${s.note ? `<div class="text-xs text-slate-500 max-w-[200px] truncate">${escapeHtml(s.note)}</div>` : ''}
+                            </td>
+                            <td class="py-3 px-4 hidden sm:table-cell text-slate-600 text-xs">${escapeHtml(s.format)}</td>
+                            <td class="py-3 px-4 whitespace-nowrap">
+                              <span class="text-xs font-medium px-2.5 py-1 rounded-full ${stClasses[s.status] || stClasses.planned}">${stLabels[s.status] || s.status}</span>
+                            </td>
+                            <td class="py-3 px-4 text-right font-semibold text-slate-900 whitespace-nowrap">${fmtMoney(s.amount)}</td>
+                            <td class="py-3 px-4 text-center whitespace-nowrap">
+                              <button data-toggle-paid="${s.id}" class="text-xs font-semibold px-2.5 py-1 rounded-full transition ${s.paid ? 'bg-teal-50 text-teal-700 hover:bg-teal-100' : 'bg-rose-50 text-rose-700 hover:bg-rose-100'}">
+                                ${s.paid ? 'Оплачен' : 'Не оплачен'}
+                              </button>
+                            </td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap">
+                              <button data-edit-session="${s.id}" class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg" title="Редактировать">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                              </button>
+                              <button data-delete-session="${s.id}" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Удалить">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                              </button>
+                            </td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>`
+              }
+            </div>
+          </div>
+        `;
+      }
+
+      function renderFinances() {
+        const today = new Date();
+        const todayISO = toISODate(today);
+        const monthPrefix = todayISO.slice(0, 7);
+        const yearPrefix = todayISO.slice(0, 4);
+
+        const inPeriod = (dateStr) => {
+          if (financePeriod === 'month') return dateStr.startsWith(monthPrefix);
+          if (financePeriod === 'year') return dateStr.startsWith(yearPrefix);
+          return true;
+        };
+
+        const periodSessions = state.sessions.filter(s => s.status === 'completed' && inPeriod(s.date));
+        const gross = periodSessions.reduce((a, s) => a + (Number(s.amount) || 0), 0);
+        const paid = periodSessions.filter(s => s.paid).reduce((a, s) => a + (Number(s.amount) || 0), 0);
+        const unpaidSessions = periodSessions.filter(s => !s.paid);
+        const debt = unpaidSessions.reduce((a, s) => a + (Number(s.amount) || 0), 0);
+
+        const taxTotal = periodSessions.filter(s => s.paid).reduce((a, s) => a + calcSessionDeduction(s.amount).tax, 0);
+        const commTotal = periodSessions.filter(s => s.paid).reduce((a, s) => a + calcSessionDeduction(s.amount).comm, 0);
+        const fixedTotal = periodSessions.filter(s => s.paid).reduce((a, s) => a + calcSessionDeduction(s.amount).fixed, 0);
+        const manualDeductions = state.deductions.filter(d => inPeriod(d.date)).sort((a, b) => b.date.localeCompare(a.date));
+        const manualTotal = manualDeductions.reduce((a, d) => a + (Number(d.amount) || 0), 0);
+        const allDeductions = taxTotal + commTotal + fixedTotal + manualTotal;
+        const net = paid - allDeductions;
+
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex gap-1.5">
+                ${[['month', 'Этот месяц'], ['year', 'Этот год'], ['all', 'Всё время']].map(([val, lbl]) => `
+                  <button data-fperiod="${val}" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition ${financePeriod === val ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${lbl}</button>
+                `).join('')}
+              </div>
+              <button data-open-settings="1" class="btn-secondary px-3 py-1.5 text-xs font-medium flex items-center gap-1.5">
+                <i data-lucide="percent" class="w-3.5 h-3.5"></i>
+                Налог: ${state.settings.taxRate}% • Комиссия: ${state.settings.commissionRate}%
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div class="card p-4">
+                <div class="text-xs text-slate-500 mb-1">Получено (оплачено)</div>
+                <div class="text-xl sm:text-2xl font-bold text-slate-900">${fmtMoney(paid)}</div>
+                <div class="text-xs text-slate-500 mt-1">Начислено: ${fmtMoney(gross)}</div>
+              </div>
+              <div class="card p-4">
+                <div class="text-xs text-slate-500 mb-1">Отчисления и расходы</div>
+                <div class="text-xl sm:text-2xl font-bold text-amber-600">${fmtMoney(allDeductions)}</div>
+                <div class="text-xs text-slate-500 mt-1">Налог: ${fmtMoney(taxTotal)} • Прочее: ${fmtMoney(commTotal + fixedTotal + manualTotal)}</div>
+              </div>
+              <div class="card p-4">
+                <div class="text-xs text-slate-500 mb-1">Чистый доход</div>
+                <div class="text-xl sm:text-2xl font-bold text-teal-700">${fmtMoney(net)}</div>
+                <div class="text-xs text-slate-500 mt-1">Маржа: ${paid > 0 ? Math.round((net / paid) * 100) : 0}%</div>
+              </div>
+              <div class="card p-4">
+                <div class="text-xs text-slate-500 mb-1">К оплате (долг)</div>
+                <div class="text-xl sm:text-2xl font-bold ${debt > 0 ? 'text-rose-600' : 'text-slate-900'}">${fmtMoney(debt)}</div>
+                <div class="text-xs text-slate-500 mt-1">Сеансов: ${unpaidSessions.length}</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div class="card p-5 lg:col-span-2">
+                <h2 class="font-bold text-slate-900 text-sm mb-4">Структура доходов и отчислений</h2>
+                <div class="relative h-64">
+                  <canvas id="finance-chart"></canvas>
+                </div>
+              </div>
+              <div class="card p-5 flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                  <h2 class="font-bold text-slate-900 text-sm">Автоотчисления</h2>
+                </div>
+                <div class="space-y-2.5 text-sm">
+                  <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                    <span class="text-slate-600">Налог (${state.settings.taxRate}%)</span>
+                    <span class="font-semibold text-slate-900">${fmtMoney(taxTotal)}</span>
+                  </div>
+                  <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                    <span class="text-slate-600">Комиссия (${state.settings.commissionRate}%)</span>
+                    <span class="font-semibold text-slate-900">${fmtMoney(commTotal)}</span>
+                  </div>
+                  <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                    <span class="text-slate-600">Фикс. за сеанс (${fmtMoney(state.settings.fixedPerSession)})</span>
+                    <span class="font-semibold text-slate-900">${fmtMoney(fixedTotal)}</span>
+                  </div>
+                  <div class="flex items-center justify-between py-2">
+                    <span class="text-slate-600">Ручные отчисления</span>
+                    <span class="font-semibold text-slate-900">${fmtMoney(manualTotal)}</span>
+                  </div>
+                </div>
+                <button data-add-deduction="1" class="mt-auto btn-primary w-full py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                  Добавить отчисление / расход
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div class="card p-5">
+                <h2 class="font-bold text-slate-900 text-sm mb-3">Ожидают оплаты</h2>
+                ${unpaidSessions.length === 0
+                  ? `<div class="text-xs text-slate-500 py-6 text-center">Все проведённые сеансы оплачены.</div>`
+                  : `<div class="divide-y divide-slate-100">
+                      ${unpaidSessions.map(s => `
+                        <div class="py-2.5 flex items-center justify-between gap-3">
+                          <div class="min-w-0">
+                            <div class="text-sm font-medium text-slate-900 truncate">${escapeHtml(getPatientName(s.patientId))}</div>
+                            <div class="text-xs text-slate-500">${fmtDateRu(s.date, { day: 'numeric', month: 'short' })} • ${fmtMoney(s.amount)}</div>
+                          </div>
+                          <button data-toggle-paid="${s.id}" class="px-3 py-1.5 rounded-lg bg-teal-50 text-teal-700 hover:bg-teal-100 text-xs font-semibold whitespace-nowrap">
+                            Отметить оплату
+                          </button>
+                        </div>
+                      `).join('')}
+                    </div>`
+                }
+              </div>
+
+              <div class="card p-5">
+                <h2 class="font-bold text-slate-900 text-sm mb-3">Журнал отчислений и расходов</h2>
+                ${manualDeductions.length === 0
+                  ? `<div class="text-xs text-slate-500 py-6 text-center">Нет записей за выбранный период.</div>`
+                  : `<div class="divide-y divide-slate-100">
+                      ${manualDeductions.map(d => `
+                        <div class="py-2.5 flex items-center justify-between gap-3">
+                          <div class="min-w-0">
+                            <div class="text-sm font-medium text-slate-900 truncate">${escapeHtml(d.title)}</div>
+                            <div class="text-xs text-slate-500">${fmtDateRu(d.date, { day: 'numeric', month: 'short' })} • ${escapeHtml(d.category)}</div>
+                          </div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-sm font-semibold text-amber-700">-${fmtMoney(d.amount)}</span>
+                            <button data-delete-deduction="${d.id}" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg" title="Удалить">
+                              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>`
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function mountFinanceChart() {
+        const canvas = document.getElementById('finance-chart');
+        if (!canvas || !window.Chart) return;
+        if (financeChart) { financeChart.destroy(); financeChart = null; }
+
+        const today = new Date();
+        const todayISO = toISODate(today);
+        const monthPrefix = todayISO.slice(0, 7);
+        const yearPrefix = todayISO.slice(0, 4);
+        const inPeriod = (dateStr) => {
+          if (financePeriod === 'month') return dateStr.startsWith(monthPrefix);
+          if (financePeriod === 'year') return dateStr.startsWith(yearPrefix);
+          return true;
+        };
+
+        const completed = state.sessions.filter(s => s.status === 'completed' && inPeriod(s.date));
+        const paid = completed.filter(s => s.paid).reduce((a, s) => a + (Number(s.amount) || 0), 0);
+        const debt = completed.filter(s => !s.paid).reduce((a, s) => a + (Number(s.amount) || 0), 0);
+        const autoDed = completed.filter(s => s.paid).reduce((a, s) => a + calcSessionDeduction(s.amount).total, 0);
+        const manDed = state.deductions.filter(d => inPeriod(d.date)).reduce((a, d) => a + (Number(d.amount) || 0), 0);
+        const net = Math.max(0, paid - autoDed - manDed);
+
+        financeChart = new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: ['Чистый доход', 'Отчисления и расходы', 'К оплате (долг)'],
+            datasets: [{
+              label: 'Сумма (₽)',
+              data: [Math.round(net), Math.round(autoDed + manDed), Math.round(debt)],
+              backgroundColor: ['#0f766e', '#d97706', '#e11d48'],
+              borderRadius: 10,
+              maxBarThickness: 70
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: ctx => fmtMoney(ctx.parsed.y)
+                }
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: { callback: v => fmtMoney(v) },
+                grid: { color: '#f1f5f9' }
+              },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      function renderCalendar() {
+        const year = calendarMonth.getFullYear();
+        const month = calendarMonth.getMonth();
+        const monthLabel = calendarMonth.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+        const firstDay = new Date(year, month, 1);
+        const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const todayISO = toISODate(new Date());
+
+        const cells = [];
+        for (let i = 0; i < startOffset; i++) cells.push(null);
+        for (let d = 1; d <= daysInMonth; d++) cells.push(toISODate(new Date(year, month, d)));
+
+        const daySessions = state.sessions
+          .filter(s => s.date === selectedCalDate)
+          .sort((a, b) => a.time.localeCompare(b.time));
+        const dayReminders = state.reminders
+          .filter(r => r.date === selectedCalDate)
+          .sort((a, b) => a.time.localeCompare(b.time));
+
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="card p-4 sm:p-5 lg:col-span-2">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="font-bold text-slate-900 capitalize">${escapeHtml(monthLabel)}</h2>
+                <div class="flex items-center gap-1.5">
+                  <button id="cal-prev" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                  <button id="cal-today" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Сегодня</button>
+                  <button id="cal-next" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+              <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-500 mb-2">
+                <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+              </div>
+              <div class="grid grid-cols-7 gap-1">
+                ${cells.map(iso => {
+                  if (!iso) return `<div class="cal-day rounded-xl bg-slate-50/40"></div>`;
+                  const num = Number(iso.slice(8, 10));
+                  const sCount = state.sessions.filter(s => s.date === iso && s.status !== 'cancelled').length;
+                  const rCount = state.reminders.filter(r => r.date === iso && !r.done).length;
+                  const isToday = iso === todayISO;
+                  const isSelected = iso === selectedCalDate;
+                  return `
+                    <button data-cal-day="${iso}" class="cal-day rounded-xl p-1.5 border text-left flex flex-col justify-between ${isSelected ? 'border-teal-600 bg-teal-50/70 ring-1 ring-teal-600' : 'border-slate-100 bg-white hover:border-slate-300'}">
+                      <span class="text-xs font-semibold w-6 h-6 rounded-full flex items-center justify-center ${isToday ? 'bg-teal-700 text-white' : 'text-slate-800'}">${num}</span>
+                      <div class="flex flex-wrap gap-1 mt-1">
+                        ${sCount > 0 ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">${sCount} с</span>` : ''}
+                        ${rCount > 0 ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">${rCount} н</span>` : ''}
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+              <div class="mt-3 flex items-center gap-4 text-xs text-slate-500">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-sky-200 inline-block"></span> Сеансы</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-amber-200 inline-block"></span> Напоминания</span>
+              </div>
+            </div>
+
+            <div class="space-y-4">
+              <div class="card p-5">
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="font-bold text-slate-900 text-sm">${fmtDateRu(selectedCalDate, { day: 'numeric', month: 'long' })}</h3>
+                  <div class="flex gap-1">
+                    <button data-add-session-date="${selectedCalDate}" class="text-xs font-medium text-teal-700 hover:bg-teal-50 px-2 py-1 rounded-lg">+ Сеанс</button>
+                    <button data-add-reminder-date="${selectedCalDate}" class="text-xs font-medium text-amber-700 hover:bg-amber-50 px-2 py-1 rounded-lg">+ Напом.</button>
+                  </div>
+                </div>
+
+                <div class="space-y-3">
+                  <div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Сеансы (${daySessions.length})</div>
+                    ${daySessions.length === 0
+                      ? `<div class="text-xs text-slate-500 py-2">На этот день сеансов нет.</div>`
+                      : `<div class="space-y-2">
+                          ${daySessions.map(s => `
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                              <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(s.time)} • ${escapeHtml(getPatientName(s.patientId))}</div>
+                                <div class="text-[11px] text-slate-500">${escapeHtml(s.format)} • ${fmtMoney(s.amount)} • ${s.paid ? 'оплачен' : 'не оплачен'}</div>
+                              </div>
+                              <button data-edit-session="${s.id}" class="p-1.5 text-slate-500 hover:bg-white rounded-lg"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                          `).join('')}
+                        </div>`
+                    }
+                  </div>
+
+                  <div class="pt-2 border-t border-slate-100">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Напоминания (${dayReminders.length})</div>
+                    ${dayReminders.length === 0
+                      ? `<div class="text-xs text-slate-500 py-2">Напоминаний нет.</div>`
+                      : `<div class="space-y-2">
+                          ${dayReminders.map(r => `
+                            <div class="p-2.5 rounded-xl ${r.done ? 'bg-slate-50 opacity-60' : 'bg-amber-50/70 border border-amber-100'} flex items-start gap-2">
+                              <button data-toggle-reminder="${r.id}" class="mt-0.5 w-4 h-4 rounded border ${r.done ? 'bg-teal-600 border-teal-600 text-white' : 'bg-white border-amber-400'} flex items-center justify-center shrink-0">
+                                ${r.done ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+                              </button>
+                              <div class="min-w-0 flex-1">
+                                <div class="text-xs font-semibold text-slate-900 ${r.done ? 'line-through' : ''}">${escapeHtml(r.title)}</div>
+                                <div class="text-[11px] text-slate-500">${escapeHtml(r.time)}${r.patientId ? ' • ' + escapeHtml(getPatientName(r.patientId)) : ''}</div>
+                              </div>
+                              <button data-delete-reminder="${r.id}" class="p-1 text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                          `).join('')}
+                        </div>`
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <div class="card p-4">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-bold text-slate-900">Уведомления браузера</div>
+                    <div class="text-[11px] text-slate-500">Показывать всплывающие напоминания</div>
+                  </div>
+                  <button id="btn-request-notif" class="btn-secondary px-3 py-1.5 text-xs font-semibold">
+                    ${state.settings.notificationsEnabled ? 'Включено' : 'Включить'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderRequests() {
+        const filtered = state.requests
+          .filter(r => requestFilter === 'all' ? true : r.status === requestFilter)
+          .sort((a, b) => b.date.localeCompare(a.date));
+
+        const stLabels = { new: 'Новый', in_progress: 'В работе', resolved: 'Решён' };
+        const stStyles = {
+          new: 'bg-rose-50 text-rose-700 border-rose-200',
+          in_progress: 'bg-amber-50 text-amber-700 border-amber-200',
+          resolved: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        };
+        const prioLabels = { high: 'Срочно', normal: 'Обычный', low: 'Низкий' };
+
+        return `
+          <div class="space-y-4">
+            <div class="flex gap-1.5 overflow-x-auto pb-1">
+              ${[['all', 'Все'], ['new', 'Новые'], ['in_progress', 'В работе'], ['resolved', 'Решённые']].map(([val, lbl]) => `
+                <button data-qfilter="${val}" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap border transition ${requestFilter === val ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${lbl}</button>
+              `).join('')}
+            </div>
+
+            ${filtered.length === 0
+              ? `<div class="card p-10 text-center text-sm text-slate-500">Запросов по выбранному фильтру нет.</div>`
+              : `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  ${filtered.map(q => `
+                    <div class="card p-4 flex flex-col gap-3">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="font-bold text-slate-900 text-sm truncate">${escapeHtml(getPatientName(q.patientId))}</div>
+                          <div class="text-xs text-slate-500">${fmtDateRu(q.date, { day: 'numeric', month: 'short' })} • ${escapeHtml(q.type)} • ${prioLabels[q.priority] || q.priority}</div>
+                        </div>
+                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border ${stStyles[q.status] || stStyles.new} shrink-0">${stLabels[q.status] || q.status}</span>
+                      </div>
+                      <p class="text-sm text-slate-700">${escapeHtml(q.message)}</p>
+                      ${q.reply ? `<div class="p-2.5 rounded-xl bg-teal-50/70 border border-teal-100 text-xs text-teal-900"><span class="font-semibold">Ответ/заметка:</span> ${escapeHtml(q.reply)}</div>` : ''}
+                      <div class="mt-auto pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                        <button data-convert-request="${q.id}" class="text-xs font-semibold text-teal-700 hover:bg-teal-50 px-2.5 py-1.5 rounded-lg flex items-center gap-1">
+                          <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                          Создать сеанс
+                        </button>
+                        <div class="flex items-center gap-1">
+                          <button data-edit-request="${q.id}" class="px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Изменить</button>
+                          <button data-delete-request="${q.id}" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>`
+            }
+          </div>
+        `;
+      }
+
+      // ---------- Forms (Modals) ----------
+      function openPatientModal(existingId) {
+        const p = existingId ? getPatient(existingId) : null;
+        const html = `
+          <form id="patient-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ФИО / имя пациента *</label>
+              <input name="name" required value="${escapeHtml(p?.name || '')}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Телефон</label>
+                <input name="phone" value="${escapeHtml(p?.phone || '')}" placeholder="+7..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Telegram / Email</label>
+                <input name="contact" value="${escapeHtml(p?.contact || '')}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Ставка (₽)</label>
+                <input name="rate" type="number" min="0" step="100" value="${p ? p.rate : state.settings.defaultRate}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Формат</label>
+                <select name="format" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                  <option value="онлайн" ${(p?.format || 'онлайн') === 'онлайн' ? 'selected' : ''}>Онлайн</option>
+                  <option value="очно" ${p?.format === 'очно' ? 'selected' : ''}>Очно</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Статус</label>
+                <select name="status" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                  <option value="active" ${(p?.status || 'active') === 'active' ? 'selected' : ''}>Активен</option>
+                  <option value="paused" ${p?.status === 'paused' ? 'selected' : ''}>Пауза</option>
+                  <option value="completed" ${p?.status === 'completed' ? 'selected' : ''}>Завершён</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Заметки</label>
+              <textarea name="notes" rows="3" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">${escapeHtml(p?.notes || '')}</textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" id="cancel-modal-btn" class="btn-secondary px-4 py-2 text-sm font-medium">Отмена</button>
+              <button type="submit" class="btn-primary px-4 py-2 text-sm font-medium">${p ? 'Сохранить' : 'Добавить'}</button>
+            </div>
+          </form>
+        `;
+        openModal(p ? 'Редактировать пациента' : 'Новый пациент', html, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#patient-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const record = {
+              id: p ? p.id : uid('p'),
+              name: String(fd.get('name')).trim(),
+              phone: String(fd.get('phone')).trim(),
+              contact: String(fd.get('contact')).trim(),
+              rate: Number(fd.get('rate')) || 0,
+              format: String(fd.get('format')),
+              status: String(fd.get('status')),
+              notes: String(fd.get('notes')).trim()
+            };
+            if (p) {
+              const idx = state.patients.findIndex(x => x.id === p.id);
+              state.patients[idx] = record;
+              showToast('Карточка пациента обновлена');
+            } else {
+              state.patients.unshift(record);
+              showToast('Пациент добавлен');
+            }
+            saveState();
+            closeModal();
+            renderAll();
+          });
+        });
+      }
+
+      function openSessionModal(opts = {}) {
+        const s = opts.id ? state.sessions.find(x => x.id === opts.id) : null;
+        const prePatientId = s?.patientId || opts.patientId || state.patients[0]?.id || '';
+        const prePatient = getPatient(prePatientId);
+        const preDate = s?.date || opts.date || toISODate(new Date());
+
+        if (state.patients.length === 0) {
+          showToast('Сначала добавьте хотя бы одного пациента', 'warn');
+          openPatientModal();
+          return;
+        }
+
+        const html = `
+          <form id="session-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Пациент *</label>
+              <select name="patientId" id="s-patient-select" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                ${state.patients.map(p => `<option value="${p.id}" ${p.id === prePatientId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Дата *</label>
+                <input name="date" type="date" required value="${escapeHtml(preDate)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Время *</label>
+                <input name="time" type="time" required value="${escapeHtml(s?.time || '11:00')}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Мин</label>
+                <input name="duration" type="number" min="15" step="15" value="${s?.duration || state.settings.defaultDuration}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Формат</label>
+                <select name="format" id="s-format-select" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                  <option value="онлайн" ${(s?.format || prePatient?.format || 'онлайн') === 'онлайн' ? 'selected' : ''}>Онлайн</option>
+                  <option value="очно" ${(s?.format || prePatient?.format) === 'очно' ? 'selected' : ''}>Очно</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Статус</label>
+                <select name="status" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                  <option value="planned" ${(s?.status || 'planned') === 'planned' ? 'selected' : ''}>Запланирован</option>
+                  <option value="completed" ${s?.status === 'completed' ? 'selected' : ''}>Проведён</option>
+                  <option value="rescheduled" ${s?.status === 'rescheduled' ? 'selected' : ''}>Перенесён</option>
+                  <option value="cancelled" ${s?.status === 'cancelled' ? 'selected' : ''}>Отменён</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Стоимость (₽)</label>
+                <input name="amount" id="s-amount-input" type="number" min="0" step="100" value="${s ? s.amount : (prePatient?.rate ?? state.settings.defaultRate)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Способ оплаты</label>
+                <select name="paymentMethod" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                  ${['СБП', 'Карта', 'Перевод', 'Наличные'].map(m => `<option value="${m}" ${(s?.paymentMethod || 'СБП') === m ? 'selected' : ''}>${m}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-sm text-slate-700 select-none cursor-pointer">
+              <input name="paid" type="checkbox" ${s?.paid ? 'checked' : ''} class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500">
+              <span>Сеанс уже оплачен</span>
+            </label>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Заметка к сеансу</label>
+              <textarea name="note" rows="2" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">${escapeHtml(s?.note || opts.note || '')}</textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" id="cancel-modal-btn" class="btn-secondary px-4 py-2 text-sm font-medium">Отмена</button>
+              <button type="submit" class="btn-primary px-4 py-2 text-sm font-medium">${s ? 'Сохранить' : 'Записать'}</button>
+            </div>
+          </form>
+        `;
+        openModal(s ? 'Редактировать сеанс' : 'Новый сеанс', html, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          if (!s) {
+            body.querySelector('#s-patient-select').addEventListener('change', (ev) => {
+              const chosen = getPatient(ev.target.value);
+              if (chosen) {
+                body.querySelector('#s-amount-input').value = chosen.rate;
+                body.querySelector('#s-format-select').value = chosen.format || 'онлайн';
+              }
+            });
+          }
+          body.querySelector('#session-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const isPaid = fd.get('paid') === 'on';
+            const record = {
+              id: s ? s.id : uid('s'),
+              patientId: String(fd.get('patientId')),
+              date: String(fd.get('date')),
+              time: String(fd.get('time')),
+              duration: Number(fd.get('duration')) || 60,
+              format: String(fd.get('format')),
+              status: String(fd.get('status')),
+              amount: Number(fd.get('amount')) || 0,
+              paid: isPaid,
+              paidDate: isPaid ? (s?.paidDate || toISODate(new Date())) : '',
+              paymentMethod: String(fd.get('paymentMethod')),
+              note: String(fd.get('note')).trim()
+            };
+            if (s) {
+              const idx = state.sessions.findIndex(x => x.id === s.id);
+              state.sessions[idx] = record;
+              showToast('Сеанс обновлён');
+            } else {
+              state.sessions.push(record);
+              showToast('Сеанс добавлен');
+            }
+            if (opts.fromRequestId) {
+              const rq = state.requests.find(x => x.id === opts.fromRequestId);
+              if (rq) rq.status = 'resolved';
+            }
+            saveState();
+            closeModal();
+            renderAll();
+          });
+        });
+      }
+
+      function openDeductionModal() {
+        const html = `
+          <form id="deduction-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Название *</label>
+              <input name="title" required placeholder="Например: Аренда кабинета" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Сумма (₽) *</label>
+                <input name="amount" type="number" min="1" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Дата *</label>
+                <input name="date" type="date" required value="${toISODate(new Date())}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Категория</label>
+              <select name="category" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                <option value="Аренда">Аренда</option>
+                <option value="Налоги">Налоги</option>
+                <option value="Обучение">Обучение / супервизия</option>
+                <option value="Сервисы">Сервисы / связь</option>
+                <option value="Реклама">Реклама</option>
+                <option value="Другое">Другое</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Комментарий</label>
+              <input name="note" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" id="cancel-modal-btn" class="btn-secondary px-4 py-2 text-sm font-medium">Отмена</button>
+              <button type="submit" class="btn-primary px-4 py-2 text-sm font-medium">Добавить</button>
+            </div>
+          </form>
+        `;
+        openModal('Новое отчисление / расход', html, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#deduction-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            state.deductions.unshift({
+              id: uid('d'),
+              title: String(fd.get('title')).trim(),
+              amount: Number(fd.get('amount')) || 0,
+              date: String(fd.get('date')),
+              category: String(fd.get('category')),
+              note: String(fd.get('note')).trim()
+            });
+            saveState();
+            closeModal();
+            showToast('Отчисление добавлено');
+            renderAll();
+          });
+        });
+      }
+
+      function openReminderModal(defaultDate) {
+        const html = `
+          <form id="reminder-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Текст напоминания *</label>
+              <input name="title" required placeholder="Например: Отправить ссылку на встречу" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Дата *</label>
+                <input name="date" type="date" required value="${escapeHtml(defaultDate || toISODate(new Date()))}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Время *</label>
+                <input name="time" type="time" required value="10:00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Пациент (необязательно)</label>
+              <select name="patientId" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                <option value="">Без привязки</option>
+                ${state.patients.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" id="cancel-modal-btn" class="btn-secondary px-4 py-2 text-sm font-medium">Отмена</button>
+              <button type="submit" class="btn-primary px-4 py-2 text-sm font-medium">Сохранить</button>
+            </div>
+          </form>
+        `;
+        openModal('Новое напоминание', html, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#reminder-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            state.reminders.push({
+              id: uid('r'),
+              title: String(fd.get('title')).trim(),
+              date: String(fd.get('date')),
+              time: String(fd.get('time')),
+              patientId: String(fd.get('patientId')),
+              done: false,
+              repeat: 'none'
+            });
+            saveState();
+            closeModal();
+            showToast('Напоминание добавлено');
+            renderAll();
+          });
+        });
+      }
+
+      function openRequestModal(existingId) {
+        const q = existingId ? state.requests.find(x => x.id === existingId) : null;
+        const html = `
+          <form id="request-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Пациент</label>
+              <select name="patientId" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                <option value="">Новый / внешний запрос</option>
+                ${state.patients.map(p => `<option value="${p.id}" ${q?.patientId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Тип</label>
+                <select name="type" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                  ${['Новая запись', 'Перенос', 'Вопрос', 'Документы', 'Отмена'].map(t => `<option value="${t}" ${(q?.type || 'Новая запись') === t ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Приоритет</label>
+                <select name="priority" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                  <option value="high" ${q?.priority === 'high' ? 'selected' : ''}>Срочно</option>
+                  <option value="normal" ${(q?.priority || 'normal') === 'normal' ? 'selected' : ''}>Обычный</option>
+                  <option value="low" ${q?.priority === 'low' ? 'selected' : ''}>Низкий</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Статус</label>
+                <select name="status" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                  <option value="new" ${(q?.status || 'new') === 'new' ? 'selected' : ''}>Новый</option>
+                  <option value="in_progress" ${q?.status === 'in_progress' ? 'selected' : ''}>В работе</option>
+                  <option value="resolved" ${q?.status === 'resolved' ? 'selected' : ''}>Решён</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Суть запроса *</label>
+              <textarea name="message" required rows="3" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">${escapeHtml(q?.message || '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Ответ / внутренняя заметка</label>
+              <textarea name="reply" rows="2" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">${escapeHtml(q?.reply || '')}</textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" id="cancel-modal-btn" class="btn-secondary px-4 py-2 text-sm font-medium">Отмена</button>
+              <button type="submit" class="btn-primary px-4 py-2 text-sm font-medium">${q ? 'Сохранить' : 'Добавить'}</button>
+            </div>
+          </form>
+        `;
+        openModal(q ? 'Редактировать запрос' : 'Новый запрос пациента', html, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#request-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const record = {
+              id: q ? q.id : uid('q'),
+              patientId: String(fd.get('patientId')),
+              date: q ? q.date : toISODate(new Date()),
+              type: String(fd.get('type')),
+              priority: String(fd.get('priority')),
+              status: String(fd.get('status')),
+              message: String(fd.get('message')).trim(),
+              reply: String(fd.get('reply')).trim()
+            };
+            if (q) {
+              const idx = state.requests.findIndex(x => x.id === q.id);
+              state.requests[idx] = record;
+              showToast('Запрос обновлён');
+            } else {
+              state.requests.unshift(record);
+              showToast('Запрос добавлен');
+            }
+            saveState();
+            closeModal();
+            renderAll();
+          });
+        });
+      }
+
+      function openSettingsModal() {
+        const st = state.settings;
+        const html = `
+          <form id="settings-form" class="space-y-4">
+            <div class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl">
+              Автоматические отчисления рассчитываются по каждому <strong>оплаченному проведённому</strong> сеансу.
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Налог (%)</label>
+                <input name="taxRate" type="number" min="0" max="100" step="0.5" value="${st.taxRate}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Комиссия (%)</label>
+                <input name="commissionRate" type="number" min="0" max="100" step="0.5" value="${st.commissionRate}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Фикс. отчисление за сеанс (₽)</label>
+                <input name="fixedPerSession" type="number" min="0" step="50" value="${st.fixedPerSession}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Ставка по умолчанию (₽)</label>
+                <input name="defaultRate" type="number" min="0" step="100" value="${st.defaultRate}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button type="button" id="open-backup-from-settings" class="btn-secondary px-3 py-2 text-xs font-semibold">Резервная копия JSON</button>
+              <div class="flex gap-2">
+                <button type="button" id="cancel-modal-btn" class="btn-secondary px-4 py-2 text-sm font-medium">Отмена</button>
+                <button type="submit" class="btn-primary px-4 py-2 text-sm font-medium">Сохранить</button>
+              </div>
+            </div>
+          </form>
+        `;
+        openModal('Настройки практики и отчислений', html, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#open-backup-from-settings').addEventListener('click', openBackupModal);
+          body.querySelector('#settings-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            state.settings.taxRate = Number(fd.get('taxRate')) || 0;
+            state.settings.commissionRate = Number(fd.get('commissionRate')) || 0;
+            state.settings.fixedPerSession = Number(fd.get('fixedPerSession')) || 0;
+            state.settings.defaultRate = Number(fd.get('defaultRate')) || 0;
+            saveState();
+            closeModal();
+            showToast('Настройки сохранены');
+            renderAll();
+          });
+        });
+      }
+
+      function openBackupModal() {
+        const html = `
+          <div class="space-y-4">
+            <p class="text-xs text-slate-600">Все данные хранятся локально в браузере. Сохраняйте резервную копию в JSON, чтобы не потерять записи при очистке кэша или переносе на другое устройство.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button id="btn-export-json" class="btn-primary py-2.5 px-4 text-sm font-medium flex items-center justify-center gap-2">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                Скачать JSON
+              </button>
+              <label class="btn-secondary py-2.5 px-4 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                Импорт JSON
+                <input id="input-import-json" type="file" accept="application/json,.json" class="hidden">
+              </label>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button id="btn-reset-demo" class="text-xs font-medium text-rose-600 hover:underline">Сбросить на демо-данные</button>
+              <button id="cancel-modal-btn" class="btn-secondary px-4 py-2 text-sm font-medium">Закрыть</button>
+            </div>
+          </div>
+        `;
+        openModal('Управление данными (PWA)', html, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#btn-export-json').addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `practice-backup-${toISODate(new Date())}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Резервная копия выгружена');
+          });
+          body.querySelector('#input-import-json').addEventListener('change', (ev) => {
+            const file = ev.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              try {
+                const parsed = JSON.parse(String(reader.result));
+                if (!parsed || !Array.isArray(parsed.patients) || !Array.isArray(parsed.sessions)) {
+                  throw new Error('Invalid format');
+                }
+                state = {
+                  ...createDefaultState(),
+                  ...parsed,
+                  settings: { ...createDefaultState().settings, ...(parsed.settings || {}) }
+                };
+                saveState();
+                closeModal();
+                showToast('Данные импортированы');
+                renderAll();
+              } catch (err) {
+                showToast('Неверный формат JSON-файла', 'error');
+              }
+            };
+            reader.readAsText(file);
+          });
+          body.querySelector('#btn-reset-demo').addEventListener('click', () => {
+            state = createDefaultState();
+            saveState();
+            closeModal();
+            showToast('Демо-данные восстановлены', 'info');
+            renderAll();
+          });
+        });
+      }
+
+      function openConfirmDelete(title, text, onConfirm) {
+        openModal(title, `
+          <p class="text-sm text-slate-600">${escapeHtml(text)}</p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="cancel-modal-btn" class="btn-secondary px-4 py-2 text-sm font-medium">Отмена</button>
+            <button type="button" id="confirm-del-btn" class="px-4 py-2 text-sm font-medium rounded-xl bg-rose-600 hover:bg-rose-700 text-white">Удалить</button>
+          </div>
+        `, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#confirm-del-btn').addEventListener('click', () => {
+            onConfirm();
+            saveState();
+            closeModal();
+            renderAll();
+          });
+        });
+      }
+
+      // ---------- Event binding ----------
+      function bindViewEvents() {
+        const root = document.getElementById('view-root');
+
+        root.querySelectorAll('[data-goto]').forEach(el => {
+          el.addEventListener('click', () => {
+            activeTab = el.getAttribute('data-goto');
+            renderAll();
+          });
+        });
+
+        // Patient search & filter
+        const pSearch = root.querySelector('#patient-search-input');
+        if (pSearch) {
+          pSearch.addEventListener('input', (e) => {
+            patientSearch = e.target.value;
+            const pos = e.target.selectionStart;
+            renderAll();
+            const again = document.getElementById('patient-search-input');
+            if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+          });
+        }
+        root.querySelectorAll('[data-pfilter]').forEach(b => {
+          b.addEventListener('click', () => { patientFilter = b.getAttribute('data-pfilter'); renderAll(); });
+        });
+        root.querySelectorAll('[data-sfilter]').forEach(b => {
+          b.addEventListener('click', () => { sessionFilter = b.getAttribute('data-sfilter'); renderAll(); });
+        });
+        root.querySelectorAll('[data-fperiod]').forEach(b => {
+          b.addEventListener('click', () => { financePeriod = b.getAttribute('data-fperiod'); renderAll(); });
+        });
+        root.querySelectorAll('[data-qfilter]').forEach(b => {
+          b.addEventListener('click', () => { requestFilter = b.getAttribute('data-qfilter'); renderAll(); });
+        });
+
+        // Patient actions
+        root.querySelectorAll('[data-edit-patient]').forEach(b => {
+          b.addEventListener('click', () => openPatientModal(b.getAttribute('data-edit-patient')));
+        });
+        root.querySelectorAll('[data-delete-patient]').forEach(b => {
+          b.addEventListener('click', () => {
+            const id = b.getAttribute('data-delete-patient');
+            openConfirmDelete('Удалить пациента?', `Карточка «${getPatientName(id)}» будет удалена из списка.`, () => {
+              state.patients = state.patients.filter(p => p.id !== id);
+              showToast('Пациент удалён', 'info');
+            });
+          });
+        });
+        root.querySelectorAll('[data-new-session-for]').forEach(b => {
+          b.addEventListener('click', () => openSessionModal({ patientId: b.getAttribute('data-new-session-for') }));
+        });
+
+        // Session actions
+        root.querySelectorAll('[data-edit-session]').forEach(b => {
+          b.addEventListener('click', () => openSessionModal({ id: b.getAttribute('data-edit-session') }));
+        });
+        root.querySelectorAll('[data-complete-session]').forEach(b => {
+          b.addEventListener('click', () => {
+            const s = state.sessions.find(x => x.id === b.getAttribute('data-complete-session'));
+            if (s) { s.status = 'completed'; saveState(); showToast('Сеанс отмечен как проведённый'); renderAll(); }
+          });
+        });
+        root.querySelectorAll('[data-toggle-paid]').forEach(b => {
+          b.addEventListener('click', () => {
+            const s = state.sessions.find(x => x.id === b.getAttribute('data-toggle-paid'));
+            if (s) {
+              s.paid = !s.paid;
+              s.paidDate = s.paid ? toISODate(new Date()) : '';
+              saveState();
+              showToast(s.paid ? 'Оплата отмечена' : 'Отметка оплаты снята', 'info');
+              renderAll();
+            }
+          });
+        });
+        root.querySelectorAll('[data-delete-session]').forEach(b => {
+          b.addEventListener('click', () => {
+            const id = b.getAttribute('data-delete-session');
+            openConfirmDelete('Удалить сеанс?', 'Запись о сеансе будет удалена без возможности отмены.', () => {
+              state.sessions = state.sessions.filter(x => x.id !== id);
+              showToast('Сеанс удалён', 'info');
+            });
+          });
+        });
+
+        // Deduction actions
+        root.querySelectorAll('[data-add-deduction]').forEach(b => b.addEventListener('click', openDeductionModal));
+        root.querySelectorAll('[data-delete-deduction]').forEach(b => {
+          b.addEventListener('click', () => {
+            const id = b.getAttribute('data-delete-deduction');
+            openConfirmDelete('Удалить отчисление?', 'Запись расхода будет удалена из расчёта.', () => {
+              state.deductions = state.deductions.filter(x => x.id !== id);
+              showToast('Отчисление удалено', 'info');
+            });
+          });
+        });
+        root.querySelectorAll('[data-open-settings]').forEach(b => b.addEventListener('click', openSettingsModal));
+
+        // Reminder actions
+        root.querySelectorAll('[data-add-reminder]').forEach(b => b.addEventListener('click', () => openReminderModal(toISODate(new Date()))));
+        root.querySelectorAll('[data-add-reminder-date]').forEach(b => b.addEventListener('click', () => openReminderModal(b.getAttribute('data-add-reminder-date'))));
+        root.querySelectorAll('[data-add-session-date]').forEach(b => b.addEventListener('click', () => openSessionModal({ date: b.getAttribute('data-add-session-date') })));
+        root.querySelectorAll('[data-toggle-reminder]').forEach(b => {
+          b.addEventListener('click', () => {
+            const r = state.reminders.find(x => x.id === b.getAttribute('data-toggle-reminder'));
+            if (r) { r.done = !r.done; saveState(); renderAll(); }
+          });
+        });
+        root.querySelectorAll('[data-delete-reminder]').forEach(b => {
+          b.addEventListener('click', () => {
+            const id = b.getAttribute('data-delete-reminder');
+            state.reminders = state.reminders.filter(x => x.id !== id);
+            saveState();
+            showToast('Напоминание удалено', 'info');
+            renderAll();
+          });
+        });
+
+        // Calendar navigation
+        const calPrev = root.querySelector('#cal-prev');
+        const calNext = root.querySelector('#cal-next');
+        const calToday = root.querySelector('#cal-today');
+        if (calPrev) calPrev.addEventListener('click', () => { calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1); renderAll(); });
+        if (calNext) calNext.addEventListener('click', () => { calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1); renderAll(); });
+        if (calToday) calToday.addEventListener('click', () => { const now = new Date(); calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1); selectedCalDate = toISODate(now); renderAll(); });
+        root.querySelectorAll('[data-cal-day]').forEach(b => {
+          b.addEventListener('click', () => { selectedCalDate = b.getAttribute('data-cal-day'); renderAll(); });
+        });
+
+        // Notifications button
+        const btnNotif = root.querySelector('#btn-request-notif');
+        if (btnNotif) {
+          btnNotif.addEventListener('click', () => {
+            if (typeof Notification === 'undefined') {
+              state.settings.notificationsEnabled = !state.settings.notificationsEnabled;
+              saveState();
+              showToast('Внутренние напоминания ' + (state.settings.notificationsEnabled ? 'включены' : 'выключены'), 'info');
+              renderAll();
+              return;
+            }
+            if (Notification.permission === 'granted') {
+              state.settings.notificationsEnabled = !state.settings.notificationsEnabled;
+              saveState();
+              showToast('Уведомления ' + (state.settings.notificationsEnabled ? 'включены' : 'выключены'));
+              renderAll();
+            } else {
+              Notification.requestPermission().then(perm => {
+                if (perm === 'granted') {
+                  state.settings.notificationsEnabled = true;
+                  saveState();
+                  showToast('Уведомления браузера включены');
+                } else {
+                  state.settings.notificationsEnabled = true;
+                  saveState();
+                  showToast('Браузер ограничил push — включены внутренние напоминания', 'info');
+                }
+                renderAll();
+              }).catch(() => {
+                state.settings.notificationsEnabled = true;
+                saveState();
+                showToast('Включены внутренние напоминания', 'info');
+                renderAll();
+              });
+            }
+          });
+        }
+
+        // Request actions
+        root.querySelectorAll('[data-edit-request]').forEach(b => {
+          b.addEventListener('click', () => openRequestModal(b.getAttribute('data-edit-request')));
+        });
+        root.querySelectorAll('[data-delete-request]').forEach(b => {
+          b.addEventListener('click', () => {
+            const id = b.getAttribute('data-delete-request');
+            openConfirmDelete('Удалить запрос?', 'Запрос пациента будет удалён.', () => {
+              state.requests = state.requests.filter(x => x.id !== id);
+              showToast('Запрос удалён', 'info');
+            });
+          });
+        });
+        root.querySelectorAll('[data-convert-request]').forEach(b => {
+          b.addEventListener('click', () => {
+            const rq = state.requests.find(x => x.id === b.getAttribute('data-convert-request'));
+            if (rq) openSessionModal({ patientId: rq.patientId, note: rq.message, fromRequestId: rq.id });
+          });
+        });
+      }
+
+      // ---------- Render ----------
+      function renderAll() {
+        renderNav();
+        const root = document.getElementById('view-root');
+        if (activeTab === 'dashboard') root.innerHTML = renderDashboard();
+        else if (activeTab === 'patients') root.innerHTML = renderPatients();
+        else if (activeTab === 'sessions') root.innerHTML = renderSessions();
+        else if (activeTab === 'finances') root.innerHTML = renderFinances();
+        else if (activeTab === 'calendar') root.innerHTML = renderCalendar();
+        else if (activeTab === 'requests') root.innerHTML = renderRequests();
+
+        bindViewEvents();
+        if (window.lucide) lucide.createIcons();
+        if (activeTab === 'finances') mountFinanceChart();
+      }
+
+      // ---------- Global Header / Modal listeners ----------
+      document.getElementById('btn-quick-add').addEventListener('click', () => {
+        if (activeTab === 'patients') openPatientModal();
+        else if (activeTab === 'finances') openDeductionModal();
+        else if (activeTab === 'calendar') openReminderModal(selectedCalDate);
+        else if (activeTab === 'requests') openRequestModal();
+        else openSessionModal();
+      });
+
+      document.getElementById('btn-open-settings-desktop').addEventListener('click', openSettingsModal);
+      document.getElementById('btn-open-settings-mobile').addEventListener('click', openSettingsModal);
+      document.getElementById('btn-backup-desktop').addEventListener('click', openBackupModal);
+      document.getElementById('btn-notif-bell').addEventListener('click', () => {
+        activeTab = 'calendar';
+        renderAll();
+      });
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-root').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-root') closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+      });
+
+      // PWA install prompt handler
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById('btn-install-desktop');
+        if (btn) btn.classList.remove('hidden');
+      });
+      document.getElementById('btn-install-desktop').addEventListener('click', () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          deferredInstallPrompt.userChoice.finally(() => {
+            deferredInstallPrompt = null;
+            document.getElementById('btn-install-desktop').classList.add('hidden');
+          });
+        }
+      });
+
+      // Initial render
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
