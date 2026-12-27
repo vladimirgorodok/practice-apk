@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,4 +34,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: practice-android-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-build.${{ github.run_number }}
+          name: Practice APK ${{ github.run_number }}
+          body: |
+            Автоматическая сборка APK из коммита ${{ github.sha }}.
+            ⚠️ APK без подписи — для тестирования.
+          files: app/build/outputs/apk/release/*.apk
+          prerelease: true
